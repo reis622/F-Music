@@ -1,0 +1,23 @@
+# python-for-android / Buildozer
+.buildozer/
+bin/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Build artifacts
+*.apk
+*.aab
+*.apks
+
+# Secrets / env
+*.jks
+*.keystore
+*.env
+.env
+config.json
+local.properties
+
+# IDE
+.idea/
+*.iml

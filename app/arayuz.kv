@@ -1,0 +1,1144 @@
+#:import t dil.t
+#:import hx tema.hx
+#:import T tema.TEMA
+#:import I tema.I
+#:import dp kivy.metrics.dp
+
+<Label>:
+    # tb145: uzun başlıklar ortadan değil sondan kısalır (Kivy varsayılanı 'center')
+    shorten_from: 'right'
+
+<OynatDugme>:
+    renk: hx(app.tk['beyaz'], self.alfa)
+    text: ''
+    canvas.before:
+        Color:
+            rgba: hx(app.tk['karo'])
+        Ellipse:
+            pos: self.center_x - self.width * .5, self.center_y - self.width * .5
+            size: self.width, self.width
+        Color:
+            rgba: hx(app.tk['gumus'], .28)
+        Line:
+            circle: self.center_x, self.center_y, self.width * .5
+            width: dp(.8)
+
+<Ikon>:
+    font_name: 'mdi'
+    color: hx(app.tk['gumus'], self.alfa)
+    disabled_color: self.color   # 1.5.1b: devre dışı görünüm 'alfa' ile yönetilir
+    font_size: self.boyut
+    size_hint: None, None
+    size: self.alan, self.alan
+    text: I.get(self.ad, '')
+    halign: 'center'
+    valign: 'middle'
+    text_size: self.size
+
+<Karo@Widget>:
+    canvas.before:
+        Color:
+            rgba: hx(app.tk['karo'])
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(10)]
+
+<Kart>:
+    size_hint_y: None
+    height: dp(72)
+    padding: dp(18), dp(12), dp(18), dp(12)
+    spacing: dp(16)
+    opacity: .45 if self.soluk else 1
+    canvas.before:
+        Color:
+            rgba: (1, 1, 1, .035 * self.basili + (.025 if self.vurgu else 0))
+        Rectangle:
+            pos: self.pos
+            size: self.size
+        Color:
+            rgba: hx(app.tk['altin'], .85 if self.cerceve else 0)
+        Line:
+            rounded_rectangle: (self.x + dp(8), self.y + dp(4), self.width - dp(16), self.height - dp(8), dp(12))
+            width: dp(1.2)
+    canvas.after:
+        Color:
+            rgba: hx('#9A9AA0', .22 * (0 if self.cerceve else 1))
+        Rectangle:
+            pos: self.x + dp(58), self.y
+            size: self.width - dp(76), dp(.7)
+    Label:
+        font_name: 'mdi'
+        text: I.get(root.ikon, '')
+        font_size: '20sp'
+        color: hx(app.tk['vurgu_altin'] if root.vurgu else app.tk['gumus'], 1 if root.vurgu else .8)
+        size_hint_x: None
+        width: dp(24)
+    BoxLayout:
+        orientation: 'vertical'
+        padding: 0, dp(3)
+        spacing: dp(1)
+        Label:
+            text: root.baslik
+            color: hx(app.tk['calan_baslik'] if root.vurgu else app.tk['baslik'])
+            bold: root.vurgu
+            font_size: '16sp'
+            shorten: True
+            shorten_from: 'right'
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'bottom'
+        Label:
+            text: root.alt
+            color: hx(app.tk['sanatci'])
+            font_size: '12.5sp'
+            shorten: True
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'top'
+            opacity: 1 if root.alt else 0
+            size_hint_y: 1 if root.alt else .01
+    Label:
+        text: root.sag
+        font_name: 'mdi' if root.sag_ikon else 'Roboto'
+        color: hx('#9A9AA0', .8) if root.sag_ikon else hx(app.tk['sure'], .7)
+        font_size: '20sp' if root.sag_ikon else '12sp'
+        size_hint_x: None
+        width: dp(40) if root.sag else 0
+        halign: 'right'
+        text_size: self.size
+        valign: 'middle'
+    Label:
+        id: ekle_b
+        font_name: 'mdi'
+        text: I['kuyruk_ok'] if root.ekle else ''
+        color: hx(app.tk['gumus'], .95)
+        font_size: '22sp'
+        size_hint_x: None
+        width: dp(44) if root.ekle else 0
+
+<Oneri>:
+    size_hint_y: None
+    height: dp(50)
+    padding: (dp(28) if root.kart else dp(18)), 0, (dp(20) if root.kart else dp(10)), 0
+    spacing: dp(16)
+    canvas.before:
+        Color:
+            rgba: (1, 1, 1, .05 * self.basili)
+        RoundedRectangle:
+            pos: (self.x + dp(14), self.y) if root.kart else self.pos
+            size: (self.width - dp(28), self.height) if root.kart else self.size
+            radius: [dp(12)]
+    Label:
+        font_name: 'mdi'
+        text: I.get(root.ikon, '')
+        color: hx(app.tk['gumus'], .8)
+        font_size: '18sp'
+        size_hint_x: None
+        width: dp(22)
+    Label:
+        text: root.metin
+        color: hx(app.tk['gumus'])
+        font_size: '15sp'
+        shorten: True
+        text_size: self.width, None
+        halign: 'left'
+    Label:
+        id: ekle_b
+        font_name: 'mdi'
+        text: I['kuyruk_ok'] if root.tur == 'sarki' and root.veri else ''
+        color: hx(app.tk['gumus'], .95)
+        font_size: '20sp'
+        size_hint_x: None
+        width: dp(40) if root.tur == 'sarki' and root.veri else 0
+    Label:
+        id: sil_x
+        font_name: 'mdi'
+        text: I['kapat'] if root.silinir else (I['sag'] if root.ok else '')
+        color: hx(app.tk['gumus_soluk'], .55 if root.silinir else 1)
+        font_size: '15sp' if root.silinir else '18sp'
+        size_hint_x: None
+        width: dp(36) if root.silinir else dp(26)
+
+<CalindiBaslik>:
+    size_hint_y: None
+    height: dp(44)
+    padding: dp(20), dp(6), dp(18), dp(6)
+    spacing: dp(8)
+    canvas.before:
+        Color:
+            rgba: (1, 1, 1, .035 + .03 * self.basili)
+        RoundedRectangle:
+            pos: self.x + dp(10), self.y + dp(4)
+            size: self.width - dp(20), self.height - dp(8)
+            radius: [dp(10)]
+    Label:
+        font_name: 'mdi'
+        text: I['tekrar']
+        font_size: '16sp'
+        color: hx(app.tk['gumus'], .6)
+        size_hint_x: None
+        width: dp(22)
+    Label:
+        text: root.metin
+        font_size: '13sp'
+        color: hx(app.tk['gumus'], .8)
+        text_size: self.size
+        halign: 'left'
+        valign: 'middle'
+    Label:
+        font_name: 'mdi'
+        text: I['yukari'] if root.acik else I['asagi']
+        font_size: '18sp'
+        color: hx(app.tk['gumus'], .6)
+        size_hint_x: None
+        width: dp(28)
+
+<BolumBaslik>:
+    size_hint_y: None
+    height: dp(34)
+    padding: (dp(30) if root.kart else dp(18)), dp(8), (dp(28) if root.kart else dp(18)), 0
+    Label:
+        text: root.metin
+        font_size: '11sp'
+        color: hx(app.tk['gumus_soluk'], .75)
+        text_size: self.size
+        halign: 'left'
+        valign: 'middle'
+    # 1.5.5: çöp simgesi yerine sade 'Temizle' yazısı (sağ sütunla hizalı)
+    TemizleDugme:
+        text: t('Temizle')
+        size_hint_x: None
+        width: dp(72)
+        font_size: '12sp'
+        color: hx(app.tk['vurgu_altin'], .85)
+        text_size: self.size
+        halign: 'right'
+        valign: 'middle'
+        opacity: 1 if root.tur else 0
+        disabled: not root.tur
+        on_release: root.temizle()
+
+<TemizleDugme@ButtonBehavior+Label>:
+
+<SanatciSirasi>:
+    size_hint_y: None
+    height: dp(104)
+    ScrollView:
+        do_scroll_y: False
+        bar_width: 0
+        BoxLayout:
+            id: kutu
+            size_hint_x: None
+            padding: dp(16), dp(4), dp(16), dp(4)
+            spacing: dp(10)
+
+<SanatciBaslik>:
+    size_hint_y: None
+    height: dp(150)
+    orientation: 'vertical'
+    padding: 0, dp(10), 0, dp(6)
+    spacing: dp(6)
+    Avatar:
+        ad: root.baslik
+        size_hint: None, None
+        size: dp(92), dp(92)
+        pos_hint: {'center_x': .5}
+    Label:
+        text: root.baslik
+        font_size: '18sp'
+        bold: True
+        color: hx(app.tk['baslik'])
+        size_hint_y: None
+        height: dp(22)
+    Label:
+        text: root.alt
+        font_size: '12sp'
+        color: hx(app.tk['sanatci'])
+        size_hint_y: None
+        height: dp(16)
+
+<BilgiSatiri>:
+    size_hint_y: None
+    height: dp(120)
+    orientation: 'vertical'
+    padding: dp(24)
+    Label:
+        font_name: 'mdi'
+        text: I.get(root.ikon, '')
+        font_size: '34sp'
+        color: hx(app.tk['gumus_soluk'])
+    Label:
+        text: root.metin
+        color: hx(app.tk['gumus_soluk'])
+        font_size: '13sp'
+        text_size: self.width, None
+        halign: 'center'
+
+<ScrollView>:
+    scroll_distance: dp(14)   # parmak titremesi dokunuşu kaydırmaya çevirmesin (20 px ≈ 7 dp idi)
+
+<Liste>:
+    do_scroll_x: False
+    viewclass: 'Kart'
+    key_viewclass: 'viewclass'
+    key_size: 'ks'
+    bar_width: dp(2)
+    bar_color: hx(app.tk['gumus'], .3)
+    bar_inactive_color: hx(app.tk['gumus'], .08)
+    RecycleBoxLayout:
+        default_size: None, dp(72)
+        default_size_hint: 1, None
+        size_hint_y: None
+        height: self.minimum_height
+        orientation: 'vertical'
+        padding: dp(14), dp(4), dp(14), dp(12)
+
+<Ilerleme>:
+    size_hint_y: None
+    height: dp(44)
+    canvas:
+        Color:
+            rgba: hx(app.tk['gumus'], .18)
+        RoundedRectangle:
+            pos: self.x + self.kenar, self.cizgi_y - dp(1)
+            size: self.width - 2 * self.kenar, dp(2)
+            radius: [dp(1)]
+        Color:
+            rgba: hx(app.tk['gumus'], .95)
+        RoundedRectangle:
+            pos: self.x + self.kenar, self.cizgi_y - dp(1)
+            size: (self.width - 2 * self.kenar) * self.oran, dp(2)
+            radius: [dp(1)]
+        Color:
+            rgba: hx(app.tk['sure'], .18)
+        Ellipse:
+            pos: self.x + self.kenar + (self.width - 2 * self.kenar) * self.oran - self.dugme, self.cizgi_y - self.dugme
+            size: self.dugme * 2, self.dugme * 2
+        Color:
+            rgba: hx(app.tk['beyaz'])
+        Ellipse:
+            pos: self.x + self.kenar + (self.width - 2 * self.kenar) * self.oran - self.dugme / 2, self.cizgi_y - self.dugme / 2
+            size: self.dugme, self.dugme
+    Label:
+        text: root.sol_yazi
+        font_size: '11sp'
+        color: hx(app.tk['gumus_soluk'])
+        size: self.texture_size
+        pos: root.x + root.kenar, root.y + dp(2)
+        opacity: 1 if root.zamanlar else 0
+    Label:
+        text: root.sag_yazi
+        font_size: '11sp'
+        color: hx(app.tk['gumus_soluk'])
+        size: self.texture_size
+        pos: root.right - root.kenar - self.width, root.y + dp(2)
+        opacity: 1 if root.zamanlar else 0
+
+<Anahtar>:
+    size_hint: None, None
+    size: dp(44), dp(26)
+    canvas:
+        Color:
+            rgba: hx(app.tk['altin'], .22) if self.acik else hx(app.tk['gumus'], .16)
+        RoundedRectangle:
+            pos: self.x, self.center_y - dp(12)
+            size: self.width, dp(24)
+            radius: [dp(12)]
+        Color:
+            rgba: hx(app.tk['altin'], .55) if self.acik else (0, 0, 0, 0)
+        Line:
+            rounded_rectangle: (self.x + dp(.5), self.center_y - dp(11.5), self.width - dp(1), dp(23), dp(11.5))
+            width: dp(.7)
+        Color:
+            rgba: hx(app.tk['altin']) if self.acik else hx(app.tk['gumus'], .8)
+        Ellipse:
+            pos: self.x + dp(3) + self.kay * (self.width - dp(24)), self.center_y - dp(9)
+            size: dp(18), dp(18)
+
+<AyarSatiri>:
+    size_hint_y: None
+    height: dp(72)
+    padding: dp(14), dp(10), dp(14), dp(10)
+    spacing: dp(14)
+    canvas.before:
+        Color:
+            rgba: hx(app.tk['kart'])
+        RoundedRectangle:
+            pos: self.x, self.y + dp(4)
+            size: self.width, self.height - dp(8)
+            radius: [dp(app.tk['kart_yaricap'])]
+        Color:
+            rgba: (1, 1, 1, .05 * self.basili)
+        RoundedRectangle:
+            pos: self.x, self.y + dp(4)
+            size: self.width, self.height - dp(8)
+            radius: [dp(app.tk['kart_yaricap'])]
+    FloatLayout:
+        size_hint: None, None
+        size: dp(44), dp(44)
+        pos_hint: {'center_y': .5}
+        Karo:
+            pos: self.parent.pos
+            size: self.parent.size
+        Label:
+            id: ikon_lbl
+            font_name: 'mdi'
+            text: I.get(root.ikon, '')
+            font_size: '22sp'
+            color: root.ikon_renk or hx(app.tk['gumus'])
+            pos: self.parent.pos
+            size: self.parent.size
+    BoxLayout:
+        orientation: 'vertical'
+        padding: 0, dp(4)
+        Label:
+            text: root.baslik
+            color: hx(app.tk['beyaz'])
+            font_size: '15sp'
+            text_size: self.width, None
+            halign: 'left'
+        Label:
+            text: root.alt
+            color: hx(app.tk['gumus_soluk'])
+            font_size: '12sp'
+            shorten: True
+            text_size: self.width, None
+            halign: 'left'
+            opacity: 1 if root.alt else 0
+            size_hint_y: 1 if root.alt else .01
+    AnchorLayout:
+        id: sag
+        size_hint_x: None
+        width: dp(48)
+
+<Sekme>:
+    FloatLayout:
+        Widget:
+            size_hint: None, None
+            size: dp(64), dp(34)
+            pos_hint: {'center_x': .5, 'center_y': .5}
+            canvas:
+                Color:
+                    rgba: hx(root.renk, .15 * root.aktif_oran)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(17)]
+        Label:
+            font_name: 'mdi'
+            text: I.get(root.ikon + ('_dolu' if root.aktif else ''), '')
+            font_size: '23sp'
+            color: hx(root.renk, .55 + .45 * root.aktif_oran)
+            pos_hint: {'center_x': .5, 'center_y': .5}
+
+<Cip>:
+    size_hint: None, None
+    height: dp(36)
+    width: dp(52)
+    canvas.before:
+        Color:
+            rgba: hx(app.tk['vurgu_hap'], .10 if self.aktif else 0)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(18)]
+    Label:
+        pos: root.pos
+        size: root.size
+        font_name: 'mdi'
+        text: I.get(root.ikon, '')
+        font_size: '20sp'
+        color: hx(app.tk['beyaz'] if root.aktif else app.tk['gumus_soluk'])
+
+<SatirAramaKutusu>:
+    # 1.4.0 (seçenek 1): başlık alanı altın alt çizgili arama alanına dönüşür
+    spacing: dp(4)
+    padding: dp(4), 0, 0, 0
+    canvas.after:
+        Color:
+            rgba: hx(app.tk['vurgu_altin'], .85)
+        Rectangle:
+            pos: self.x + dp(2), self.y + dp(5)
+            size: (self.width - dp(4)) * app.ara_k, dp(1.4)
+    Label:
+        font_name: 'mdi'
+        text: I['ara']
+        font_size: '18sp'
+        color: hx(app.tk['vurgu_altin'], .9)
+        size_hint_x: None
+        width: dp(24)
+    TextInput:
+        id: girdi
+        hint_text: t('Şarkı, sanatçı')
+        multiline: False
+        background_normal: ''
+        background_active: ''
+        background_disabled_normal: ''
+        background_color: 0, 0, 0, 0
+        foreground_color: hx(app.tk['beyaz'])
+        disabled_foreground_color: hx(app.tk['beyaz'])
+        hint_text_color: hx(app.tk['gumus_soluk'], .7)
+        cursor_color: hx(app.tk['vurgu_altin'])
+        cursor_width: dp(1.6)
+        cursor_blink: True
+        selection_color: hx(app.tk['gumus'], .3)
+        font_size: '16sp'
+        padding: dp(4), (self.height - self.line_height) / 2
+        write_tab: False
+        on_text: app.satir_ara_yazildi(self.text)
+        on_text_validate: app.satir_ara_simdi()
+    Ikon:
+        id: kapa
+        ad: 'kapat'
+        alan: dp(36)
+        boyut: '18sp'
+        alfa: .92
+        pos_hint: {'center_y': .5}
+        on_release: app.satir_ara_kapat()
+
+<SatirAramaKarti>:
+    orientation: 'vertical'
+    padding: dp(2), dp(6)
+    canvas.before:
+        Color:
+            rgba: hx(app.tk['obsidyen'])
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(18)]
+        Color:
+            rgba: hx(app.tk['gumus'], .12)
+        Line:
+            rounded_rectangle: self.x, self.y, self.width, self.height, dp(18)
+            width: dp(.8)
+
+<HizliSanatci>:
+    size_hint_y: None
+    height: dp(76)
+    padding: dp(16), dp(10)
+    spacing: dp(14)
+    canvas.after:
+        Color:
+            rgba: hx(app.tk['gumus'], .08)
+        Rectangle:
+            pos: self.x + dp(16), self.y
+            size: self.width - dp(32), dp(1)
+    Avatar:
+        ad: root.baslik
+        size_hint: None, None
+        size: dp(52), dp(52)
+        pos_hint: {'center_y': .5}
+        on_release: root.dispatch('on_release')
+    BoxLayout:
+        orientation: 'vertical'
+        Label:
+            text: root.baslik
+            font_size: '17sp'
+            color: hx(app.tk['beyaz'])
+            text_size: self.size
+            halign: 'left'
+            valign: 'bottom'
+            shorten: True
+        Label:
+            text: t('Sanatçı')
+            font_size: '11sp'
+            color: hx(app.tk['gumus_soluk'])
+            text_size: self.size
+            halign: 'left'
+            valign: 'top'
+    Label:
+        font_name: 'mdi'
+        text: I['sag']
+        font_size: '16sp'
+        color: hx(app.tk['gumus_soluk'], .6)
+        size_hint_x: None
+        width: dp(24)
+
+<AltNot@Label>:
+    font_size: '11sp'
+    color: hx(app.tk['gumus_soluk'], .7)
+    size_hint_y: None
+    halign: 'center'
+    text_size: self.width, None
+
+<AramaKutusu>:
+    # Yalnızca alt çizgi (kutu yok): soluk taban çizgisi + odakta ortadan açılan gümüş-altın çizgi.
+    size_hint_y: None
+    height: dp(56)
+    padding: dp(6), 0, dp(2), 0
+    spacing: dp(6)
+    canvas.after:
+        Color:
+            rgba: hx(app.tk['gumus'], .18)
+        Rectangle:
+            pos: self.x + dp(8), self.y + dp(6)
+            size: self.width - dp(16), dp(1)
+        Color:
+            rgba: hx(app.tk['vurgu_altin'], .55 + .35 * self.cizgi)
+        Rectangle:
+            pos: self.center_x - (self.width - dp(16)) * self.cizgi / 2, self.y + dp(5.5)
+            size: (self.width - dp(16)) * self.cizgi, dp(1.6)
+        # 1.4.3 canlı sesli arama: mikrofondan sola, sese göre uzayan tema vurgu çizgisi
+        Color:
+            rgba: hx(app.tk['altin'], (.24 + .63 * root.ses) * root.dinliyor)
+        Rectangle:
+            pos: self.right - dp(24) - (self.width - dp(16)) * min(1, .15 + root.ses * .9) * root.dinliyor, self.y + dp(5.2)
+            size: (self.width - dp(16)) * min(1, .15 + root.ses * .9) * root.dinliyor, dp(2)
+    Label:
+        font_name: 'mdi'
+        text: I['ara']
+        font_size: '20sp'
+        color: hx(app.tk['gumus'], .38 + .3 * root.cizgi)
+        size_hint_x: None
+        width: dp(26)
+    TextInput:
+        id: girdi
+        hint_text: t('Ara')
+        halign: root.hizala
+        multiline: False
+        background_normal: ''
+        background_active: ''
+        background_color: 0, 0, 0, 0
+        foreground_color: hx(app.tk['altin']) if root.dinliyor else hx(app.tk['beyaz'])
+        hint_text_color: hx(app.tk['gumus_soluk'], .7)
+        cursor_color: hx(app.tk['vurgu_altin'])
+        cursor_width: dp(1.6)
+        cursor_blink: True
+        selection_color: hx(app.tk['gumus'], .3)
+        font_size: root.yazi_boyut
+        padding: dp(6), (self.height - self.line_height) / 2
+        write_tab: False
+    Ikon:
+        id: mik
+        ad: 'mikrofon' if root.dinliyor else ('temizle' if girdi.text else 'mikrofon')
+        alan: dp(44)
+        boyut: '19sp'
+        alfa: .55
+        color: hx(app.tk['altin']) if root.dinliyor else hx(app.tk['gumus'], self.alfa)
+        pos_hint: {'center_y': .5}
+        on_release: root.sag_tik()
+        canvas.before:
+            # sese duyarlı yumuşak parıltı (katmanlı daireler) + yayılan halkalar; dinlemiyorken görünmez
+            Color:
+                rgba: hx(app.tk['altin'], (.06 + .12 * root.ses) * root.dinliyor)
+            Ellipse:
+                pos: self.center_x - dp(19 + 11 * root.ses), self.center_y - dp(19 + 11 * root.ses)
+                size: dp(38 + 22 * root.ses), dp(38 + 22 * root.ses)
+            Color:
+                rgba: hx(app.tk['altin'], (.08 + .16 * root.ses) * root.dinliyor)
+            Ellipse:
+                pos: self.center_x - dp(14 + 8 * root.ses), self.center_y - dp(14 + 8 * root.ses)
+                size: dp(28 + 16 * root.ses), dp(28 + 16 * root.ses)
+            Color:
+                rgba: hx(app.tk['altin'], .1 * root.ses * root.dinliyor)
+            Ellipse:
+                pos: self.center_x - dp(9 + 5 * root.ses), self.center_y - dp(9 + 5 * root.ses)
+                size: dp(18 + 10 * root.ses), dp(18 + 10 * root.ses)
+            Color:
+                rgba: hx(app.tk['altin'], .6 * (1 - root.halka) ** 2 if root.halka >= 0 else 0)
+            Line:
+                circle: self.center_x, self.center_y, dp(20 + 24 * max(0, root.halka))
+                width: dp(1.1)
+            Color:
+                rgba: hx(app.tk['altin'], .6 * (1 - root.halka2) ** 2 if root.halka2 >= 0 else 0)
+            Line:
+                circle: self.center_x, self.center_y, dp(20 + 24 * max(0, root.halka2))
+                width: dp(1.1)
+
+<Mini>:
+    padding: dp(10), dp(6), dp(10), dp(4)
+    BoxLayout:
+        padding: dp(10), dp(6), dp(6), dp(6)
+        spacing: dp(12)
+        canvas.before:
+            Color:
+                # 1.5.10: açık temada (Q) mini kart açık zemin + koyu yazı; koyu temalarda eski koyu kart
+                rgba: hx(app.tk['sayfa']) if app.tk.get('acik') else hx('#18181F')
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(app.tk['kart_yaricap'])]
+            Color:
+                rgba: hx(app.tk['gumus'], .14 if app.tk.get('acik') else 0)
+            Line:
+                rounded_rectangle: self.x, self.y, self.width, self.height, dp(app.tk['kart_yaricap'])
+                width: dp(.8)
+        canvas.after:
+            # tb145 (B): üst kenarda ince altın ilerleme çizgisi; kartın yuvarlak köşelerine kırpılır (stencil),
+            # ana çubukla aynı app.konum / app.sure (tik + sarma ile güncellenir; ek saat yok)
+            StencilPush
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(app.tk['kart_yaricap'])]
+            StencilUse
+            Color:
+                rgba: hx(app.tk['altin'], .18)
+            Rectangle:
+                pos: self.x, self.top - dp(2)
+                size: self.width, dp(2)
+            Color:
+                rgba: hx(app.tk['altin'])
+            Rectangle:
+                pos: self.x, self.top - dp(2)
+                size: self.width * (max(0, min(1, app.konum / app.sure)) if app.sure else 0), dp(2)
+            StencilUnUse
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(app.tk['kart_yaricap'])]
+            StencilPop
+        FloatLayout:
+            size_hint: None, None
+            size: dp(40), dp(40)
+            pos_hint: {'center_y': .5}
+            Karo:
+                pos: self.parent.pos
+                size: self.parent.size
+            Label:
+                font_name: 'mdi'
+                text: I['nota']
+                font_size: '20sp'
+                color: hx(app.tk['gumus'])
+                pos: self.parent.pos
+                size: self.parent.size
+        BoxLayout:
+            orientation: 'vertical'
+            Label:
+                text: app.parca
+                color: hx(app.tk['beyaz'])
+                font_size: '14sp'
+                shorten: True
+                text_size: self.width, None
+                halign: 'left'
+            Label:
+                text: app.sanatci
+                color: hx(app.tk['gumus_soluk'])
+                font_size: '11sp'
+                shorten: True
+                text_size: self.width, None
+                halign: 'left'
+        Ikon:
+            ad: 'onceki'
+            alan: dp(44)
+            boyut: '24sp'
+            pos_hint: {'center_y': .5}
+            on_release: app.onceki()
+        Ikon:
+            ad: 'pause' if app.caliyor else 'play'
+            alan: dp(44)
+            boyut: '28sp'
+            pos_hint: {'center_y': .5}
+            on_release: app.oynat_duraklat()
+        Ikon:
+            ad: 'sonraki'
+            alan: dp(44)
+            boyut: '24sp'
+            pos_hint: {'center_y': .5}
+            on_release: app.sonraki()
+
+<Kok>:
+    orientation: 'vertical'
+    # 1.5.14: edge-to-edge inset — çocuklar status/nav bar dışına; arka_resim tam ekran kalır
+    padding: app.sol_guvenli, app.ust_guvenli, app.sag_guvenli, app.alt_guvenli
+    on_size: app.arka_resim(self)
+    on_pos: app.arka_resim(self)
+    ScreenManager:
+        id: sm
+        on_current: app.sekme = self.current
+        Screen:
+            name: 'oynatici'
+            on_size: app.derinlik(self)
+            on_pos: app.derinlik(self)
+            BoxLayout:
+                orientation: 'vertical'
+                padding: dp(16), dp(10), dp(16), dp(8)
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(48)
+                    Ikon:
+                        # 1.5.9: öneri (Senin için) düğmesi hız düğmesinin eski yerinde
+                        ad: 'parilti'
+                        alan: dp(44)
+                        boyut: '19sp'
+                        alfa: .6
+                        opacity: 1 - app.ara_k
+                        disabled: app.ara_acik
+                        pos_hint: {'center_y': .5}
+                        on_release: app.oneri_ac()
+                    RelativeLayout:
+                        BoxLayout:
+                            id: baslik_kutu
+                            orientation: 'vertical'
+                            opacity: (1 if app.calan_var else 0) * (1 - app.ara_k)
+                            Kayan:
+                                metin: app.parca
+                                font_size: '15sp'
+                                renk: hx(app.tk['beyaz'])
+                            Label:
+                                text: app.sanatci
+                                font_size: '11sp'
+                                color: hx(app.tk['gumus_soluk'])
+                                size_hint_y: None
+                                height: dp(14)
+                        SatirAramaKutusu:
+                            id: satir_kutu
+                            opacity: app.ara_k
+                            disabled: not app.ara_acik
+                    Ikon:
+                        id: hizli_ara_ikon
+                        ad: 'ara'
+                        alan: dp(40) * (1 - app.ara_k)
+                        boyut: '21sp'
+                        alfa: .6
+                        opacity: 1 - app.ara_k
+                        disabled: app.ara_acik
+                        pos_hint: {'center_y': .5}
+                        on_release: app.hizli_ara()
+                    Ikon:
+                        ad: 'menu'
+                        alan: dp(44)
+                        boyut: '24sp'
+                        pos_hint: {'center_y': .5}
+                        on_release: app.menu_ac()
+                FloatLayout:
+                    size_hint_y: None
+                    height: dp(30)
+                    Widget:
+                        # 1.5.9: düğme üst çubuğa taşındı; söz alanı yerleşimi için konum işaretçisi
+                        id: oneri_ikon
+                        size_hint: None, None
+                        size: dp(44), dp(30)
+                        pos: self.parent.right - dp(44), self.parent.y
+                SozAlani:
+                    id: soz_alani
+                    Label:
+                        id: soz
+                        markup: True
+                        text: app.soz_metni
+                        halign: 'center'
+                        valign: 'middle'
+                        font_size: app.tk['soz_boyut']
+                        font_name: app.soz_font
+                        line_height: 1.55
+                        text_size: self.parent.width - dp(16), None
+                        size_hint: None, None
+                        size: self.parent.width, self.texture_size[1]
+                        pos: self.parent.x, self.parent.center_y - self.height / 2 + app.soz_kayma + app.soz_hiza
+                        on_texture_size: app.soz_hizala()
+                        on_refs: app.soz_hizala()
+                        opacity: (1 if app.basladi else 0) * app.soz_saydam * (1 - app.ara_k)
+                    BoxLayout:
+                        id: baslangic
+                        orientation: 'vertical'
+                        pos: self.parent.pos
+                        size: self.parent.size
+                    SozGosterge:
+                        id: soz_gosterge
+                        size_hint: None, None
+                        size: dp(68), dp(28)
+                        opacity: 0
+                        disabled: True
+                        spacing: dp(2)
+                        canvas.before:
+                            Color:
+                                rgba: hx(app.tk['altin'] if app.tk.get('acik') else '#C9AE6E', .10)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(14)]
+                        Label:
+                            font_name: 'mdi'
+                            text: I['play']
+                            font_size: '15sp'
+                            color: hx(app.tk['altin'] if app.tk.get('acik') else '#C9AE6E', .9)
+                            size_hint_x: None
+                            width: dp(20)
+                        Label:
+                            text: self.parent.zaman
+                            font_size: '11.5sp'
+                            color: hx(app.tk['altin'] if app.tk.get('acik') else '#C9AE6E', .9)
+                Widget:
+                    size_hint_y: None
+                    height: dp(app.tk['alt_bosluk']) / 2
+                Ilerleme:
+                    id: seek
+                    zamanlar: True
+                    sure: app.sure
+                    deger: app.konum
+                    sol_yazi: app.konum_yazi
+                    sag_yazi: app.sure_yazi
+                    on_birak: app.git(args[1])
+                BoxLayout:
+                    size_hint: None, None
+                    height: dp(app.tk['ikon_boyut']) + dp(8)
+                    width: self.minimum_width
+                    pos_hint: {'center_x': .5}
+                    spacing: dp(app.tk['ikon_bosluk'])
+                    Ikon:
+                        ad: 'geri10'
+                        alan: dp(app.tk['ikon_kucuk'])
+                        boyut: '22sp'
+                        alfa: .92 if app.calan_var else (.5 if app.tk['acik'] else .25)
+                        disabled: not app.calan_var
+                        pos_hint: {'center_y': .5}
+                        on_release: app.atla(-5)
+                    Ikon:
+                        ad: 'onceki'
+                        alan: dp(48)
+                        boyut: '32sp'
+                        pos_hint: {'center_y': .5}
+                        on_release: app.onceki()
+                    FloatLayout:
+                        size_hint: None, None
+                        size: dp(app.tk['ikon_boyut']), dp(app.tk['ikon_boyut'])
+                        pos_hint: {'center_y': .5}
+                        OynatDugme:
+                            id: oynat_dugme
+                            ad: ('pause' if (app.caliyor or app.yukleniyor) else 'play') + '_dolu'
+                            alan: dp(app.tk['ikon_boyut'])
+                            boyut: '%dsp' % int(30 * self.morf)
+                            alfa: app.yukle_alfa
+                            pos: self.parent.pos
+                            on_release: app.oynat_duraklat()
+                    Ikon:
+                        ad: 'sonraki'
+                        alan: dp(48)
+                        boyut: '32sp'
+                        pos_hint: {'center_y': .5}
+                        on_release: app.sonraki()
+                    Ikon:
+                        ad: 'ileri10'
+                        alan: dp(app.tk['ikon_kucuk'])
+                        boyut: '22sp'
+                        alfa: .92 if app.calan_var else (.5 if app.tk['acik'] else .25)
+                        disabled: not app.calan_var
+                        pos_hint: {'center_y': .5}
+                        on_release: app.atla(5)
+                BoxLayout:
+                    size_hint: None, None
+                    height: dp(44)
+                    width: self.minimum_width
+                    pos_hint: {'center_x': .5}
+                    spacing: dp(26)   # 1.5.9: kalp · hız · tekrar; hız oynat düğmesinin tam altında (kalp/tekrar yerleri aynı) | 1.4.6b: karıştır Kuyruk başlığına taşındı; kalp + tekrar eşit aralıklı
+                    Ikon:
+                        id: kalp_ikon
+                        ad: 'kalp_dolu' if app.favoride else 'kalp_bos'
+                        alan: dp(44)
+                        boyut: '22sp'
+                        alfa: (1 if app.favoride else .92) if app.calan_var else .25
+                        disabled: not app.calan_var
+                        color: hx(app.tk['altin'] if app.favoride else app.tk['gumus'], self.alfa)
+                        on_release: app.favori_degis()
+                    ButtonLabel:
+                        # 1.5.11: hız düğmesi kalp/tekrar ile aynı görsel ağırlık (renk, alfa, yükseklik); ince hap çerçeve
+                        id: hiz_cip
+                        text: app.hiz_yazi
+                        font_size: '14sp'
+                        bold: True
+                        size_hint: None, None
+                        size: dp(44), dp(44)
+                        pos_hint: {'center_y': .5}
+                        halign: 'center'
+                        valign: 'middle'
+                        text_size: self.size
+                        disabled: not app.calan_var
+                        disabled_color: self.color
+                        color: hx(app.tk['altin'] if app.hiz != 1 else app.tk['gumus'], (1 if app.hiz != 1 else .92) if app.calan_var else .25)
+                        on_release: app.hiz_dongu()
+                    Ikon:
+                        id: tekrar_ikon
+                        ad: 'tekrar_bir_dolu' if app.tekrar else 'tekrar'
+                        alan: dp(44)
+                        boyut: '22sp'
+                        alfa: (1 if app.tekrar else .92) if app.calan_var else .25
+                        disabled: not app.calan_var
+                        color: hx(app.tk['sure'] if app.tekrar else app.tk['gumus'], self.alfa)
+                        on_release: app.tekrar_degis()
+                Label:
+                    text: app.durum
+                    font_size: '11sp'
+                    color: hx(app.tk['gumus_soluk'])
+                    size_hint_y: None
+                    height: dp(18)
+                    shorten: True
+                    text_size: self.width, None
+                    halign: 'center'
+        Screen:
+            name: 'ara'
+            BoxLayout:
+                id: ara_kap
+                orientation: 'vertical'
+                padding: 0, dp(12), 0, 0
+        Screen:
+            name: 'kitaplik'
+            BoxLayout:
+                orientation: 'vertical'
+                padding: 0, dp(12), 0, 0
+                spacing: dp(4)
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(44)
+                    padding: dp(18), 0, dp(10), 0
+                    Label:
+                        text: app.liste_baslik
+                        font_size: '22sp'
+                        color: hx(app.tk['beyaz'])
+                        text_size: self.size
+                        halign: 'left'
+                        valign: 'middle'
+                        shorten: True
+                    BoxLayout:
+                        id: liste_eylem
+                        size_hint_x: None
+                        width: self.minimum_width
+                ScrollView:
+                    size_hint_y: None
+                    height: dp(48)
+                    do_scroll_y: False
+                    bar_width: 0
+                    BoxLayout:
+                        id: cipler
+                        size_hint_x: None
+                        width: self.minimum_width
+                        spacing: dp(8)
+                        padding: dp(14), dp(7)
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(44)
+                    padding: dp(20), 0, dp(20), dp(4)
+                    BoxLayout:
+                        padding: dp(12), 0, dp(4), 0
+                        canvas.before:
+                            Color:
+                                rgba: hx(app.tk['kart'])
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(14)]
+                        Label:
+                            font_name: 'mdi'
+                            text: I['ara']
+                            font_size: '18sp'
+                            color: hx(app.tk['gumus_soluk'])
+                            size_hint_x: None
+                            width: dp(22)
+                        TextInput:
+                            id: liste_ara
+                            hint_text: t('Bu listede ara')
+                            multiline: False
+                            background_normal: ''
+                            background_active: ''
+                            background_color: 0, 0, 0, 0
+                            foreground_color: hx(app.tk['beyaz'])
+                            hint_text_color: hx(app.tk['gumus_soluk'])
+                            cursor_color: hx(app.tk['gumus'])
+                            font_size: '14sp'
+                            padding: dp(6), (self.height - self.line_height) / 2
+                            on_text: app.liste_suz(self.text)
+                        Ikon:
+                            ad: 'kapat'
+                            alan: dp(36)
+                            boyut: '16sp'
+                            opacity: 1 if liste_ara.text else 0
+                            disabled: not liste_ara.text
+                            on_release: liste_ara.text = ''
+                Liste:
+                    id: rv_liste
+        Screen:
+            name: 'ayar'
+            BoxLayout:
+                orientation: 'vertical'
+                padding: 0, dp(12), 0, 0
+                Label:
+                    text: t('Ayarlar')
+                    font_size: '22sp'
+                    color: hx(app.tk['beyaz'])
+                    size_hint_y: None
+                    height: dp(44)
+                    text_size: self.width - dp(36), None
+                    halign: 'left'
+                ScrollView:
+                    bar_width: 0
+                    GridLayout:
+                        id: ayarlar
+                        cols: 1
+                        size_hint_y: None
+                        height: self.minimum_height
+                        padding: dp(14), dp(4)
+    Mini:
+        id: mini
+        size_hint_y: None
+        opacity: 0 if app.sekme == 'oynatici' or not app.calan_var else 1
+        height: 0 if app.sekme == 'oynatici' or not app.calan_var else dp(70)
+        disabled: app.sekme == 'oynatici' or not app.calan_var
+    BoxLayout:
+        id: sekmeler
+        size_hint_y: None
+        height: dp(58)
+
+
+<HizCip>:
+    text: root.metin
+    font_size: '12sp'
+    bold: True
+    color: hx(app.tk['beyaz']) if root.secili else hx(app.tk['gumus_soluk'])
+    size_hint_y: None
+    height: dp(28)
+    pos_hint: {'center_y': .5}
+    canvas.before:
+        Color:
+            rgba: hx(app.tk['karo'], 1 if root.secili else 0)
+        RoundedRectangle:
+            pos: self.x + dp(2), self.center_y - dp(13)
+            size: self.width - dp(4), dp(26)
+            radius: [dp(app.tk['cip_yaricap'])]
+
+<Ipuclari>:
+    FloatLayout:
+        # 1.4.0: ipuçları opak, ortalanmış bir kartta — arkadaki listenin satırlarını işaret ediyormuş gibi görünmez
+        canvas.before:
+            Color:
+                rgba: hx(app.tk['sayfa'])
+            RoundedRectangle:
+                id: kart
+                pos: self.center_x - min(self.width - dp(32), dp(372)) / 2, self.center_y - dp(204)
+                size: min(self.width - dp(32), dp(372)), dp(352)
+                radius: [dp(24)]
+            Color:
+                rgba: hx(app.tk['gumus'], .14)
+            Line:
+                rounded_rectangle: self.center_x - min(self.width - dp(32), dp(372)) / 2, self.center_y - dp(204), min(self.width - dp(32), dp(372)), dp(352), dp(24)
+                width: dp(.8)
+        Label:
+            text: root.IPUCLARI[root.adim][0]
+            font_size: '12sp'
+            color: hx(app.tk['sure'], .9)
+            size_hint: 1, None
+            height: dp(20)
+            center_y: self.parent.center_y + dp(120)
+        BoxLayout:
+            id: maddeler
+            orientation: 'vertical'
+            size_hint: None, None
+            width: min(self.parent.width - dp(48), dp(340))
+            height: dp(64) * len(root.IPUCLARI[root.adim][1])
+            pos_hint: {'center_x': .5}
+            # 1.4.2: y yüksekliğe de bağlı: satır sayısı değişince üst kenar başlığın altında sabit kalır
+            y: self.parent.center_y + dp(96) - self.height
+        BoxLayout:
+            size_hint: None, None
+            size: self.minimum_width, dp(10)
+            spacing: dp(8)
+            pos_hint: {'center_x': .5}
+            y: self.parent.center_y - dp(150)
+            id: noktalar
+        Label:
+            text: t('Dokun · sonraki') if root.adim < len(root.IPUCLARI) - 1 else t('Dokun · kapat')
+            font_size: '12sp'
+            color: hx(app.tk['gumus_soluk'], .7)
+            size_hint: 1, None
+            height: dp(20)
+            y: self.parent.center_y - dp(184)
+

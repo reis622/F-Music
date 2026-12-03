@@ -1,0 +1,10 @@
+<!-- 1.5.12: RECORD_AUDIO implied mic feature must stay optional -->
+<uses-feature android:name="android.hardware.microphone" android:required="false" />
+<queries>
+    <intent>
+        <action android:name="android.speech.RecognitionService" />
+    </intent>
+    <intent>
+        <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+    </intent>
+</queries>
