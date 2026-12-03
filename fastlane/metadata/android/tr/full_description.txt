@@ -1,0 +1,10 @@
+F-Music koyu ve sade arayüzlü bir müzik oynatıcıdır.
+
+• YouTube'da ara ve şarkı çal; ön plan servisi ekran kapalıyken müziği sürdürür, bildirimden kontrol edilir, kulaklık çıkarılınca ve ses odağı değişince duraklar.
+• LRCLIB'den senkron sözler satır satır görünür; söz rengi ve yazı tipi seçilebilir.
+• Benzer şarkılarla sürdüren radyo modlu kuyruk, favoriler, çalma listeleri ve dinleme geçmişi.
+• Ekolayzer ön ayarları, çalma hızı, uyku zamanlayıcısı.
+• Cihazdaki müzikleri çal, şarkıları Music/ klasörüne indir.
+• Birçok renk ve arka plan teması; Türkçe ve İngilizce arayüz.
+
+F-Music reklam ve analiz içermez. YouTube (yt-dlp ile) ve lrclib.net ile konuşur; bu çevrimiçi servislere bağımlıdır.

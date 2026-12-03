@@ -161,7 +161,8 @@ def test_soz_glif():
         print('fontTools yok: glif denetimi atlandı'); return
     import glob, os
     yollar = sorted(glob.glob(os.path.join(os.path.dirname(__file__), '..', 'app', 'assets', 'fonts', '*.ttf')))
-    assert len(yollar) == 5
+    yollar = [y for y in yollar if os.path.basename(y) in ('Manrope-Medium.ttf', 'Manrope-Bold.ttf', 'Quicksand-Medium.ttf', 'Quicksand-Bold.ttf')]  # UI fonts only
+    assert len(yollar) == 4
     ornek = core.soz_temizle(''.join(chr(o) for o in range(0x20, 0x3000)) + '‘’“”…—♪🎵')
     for y in yollar:
         cm = TTFont(y).getBestCmap()

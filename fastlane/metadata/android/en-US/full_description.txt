@@ -1,0 +1,10 @@
+F-Music is a music player with a dark, minimal interface.
+
+• Search YouTube and play songs; a foreground service keeps music playing with the screen off, with media notification controls and headphone/audio-focus handling.
+• Synced lyrics from LRCLIB shown line by line, with choice of lyric colour and font.
+• Queue with radio mode that continues with similar songs, favourites, playlists and listening history.
+• Equalizer presets, playback speed, sleep timer.
+• Play music already on your device, download songs to Music/.
+• Many colour and background themes; English and Turkish interface.
+
+F-Music contains no ads and no analytics. It talks to YouTube (through yt-dlp) and lrclib.net, so it depends on those non-free/online services.

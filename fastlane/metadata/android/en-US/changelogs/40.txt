@@ -1,0 +1,1 @@
+Lyrics reliability, faster playback start, queue and UI fixes. Renamed from Müzik to F-Music (same package, updates in place).

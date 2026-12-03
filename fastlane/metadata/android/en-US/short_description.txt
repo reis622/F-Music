@@ -1,0 +1,1 @@
+Music player with YouTube search, synced lyrics and equalizer
