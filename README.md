@@ -3,7 +3,7 @@
 Android music player (Kivy / python-for-android) — Android müzik oynatıcı.
 
 - Search and play music from YouTube (via yt-dlp), synced lyrics from LRCLIB, queue, radio mode, equalizer, sleep timer, local files, downloads, many themes.
-- Package: `org.muzik.oynatici` · Version 1.5.14 (versionCode 40)
+- Package: `org.muzik.oynatici` · Version 1.5.15 (versionCode 41)
 - Language: Turkish UI with English translations.
 
 ## Build

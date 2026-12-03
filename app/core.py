@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Saf Python mantığı: arama, kuyruk, JSON depolama, şarkı sözü. Android'e bağımlı değil."""
-__version__ = "1.5.14"
+__version__ = "1.5.15"
 
 import urllib.error, json, math, os, re, ssl, threading, time, random, urllib.request, urllib.parse
 
