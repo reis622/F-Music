@@ -104,7 +104,8 @@
         color: hx('#9A9AA0', .8) if root.sag_ikon else hx(app.tk['sure'], .7)
         font_size: '20sp' if root.sag_ikon else '12sp'
         size_hint_x: None
-        width: dp(40) if root.sag else 0
+        # 1.5.16: h:mm:ss (1:30:44 ~39.5dp) 40dp'ye sığmayıp ikinci satıra düşüyordu; yalnız onlar 52dp. mm:ss ve ikon 40dp
+        width: (dp(52) if (len(root.sag) > 5 and not root.sag_ikon) else dp(40)) if root.sag else 0
         halign: 'right'
         text_size: self.size
         valign: 'middle'
@@ -232,6 +233,57 @@
             size_hint_x: None
             padding: dp(16), dp(4), dp(16), dp(4)
             spacing: dp(10)
+
+<SanatciKarti>:
+    padding: dp(10), dp(8), dp(10), dp(8)
+    spacing: dp(10)
+    opacity: 1 if self.ad else 0
+    canvas.before:
+        Color:
+            rgba: (1, 1, 1, (.05 + .05 * self.basili) if root.ad else 0)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(14)]
+    Avatar:
+        ad: root.ad
+        size_hint: None, None
+        size: dp(46), dp(46)
+        pos_hint: {'center_y': .5}
+    BoxLayout:
+        orientation: 'vertical'
+        spacing: dp(1)
+        Label:
+            text: root.ad
+            font_size: '14sp'
+            bold: True
+            color: hx(app.tk['baslik'])
+            shorten: True
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'bottom'
+        Label:
+            text: root.alt
+            font_size: '11.5sp'
+            color: hx(app.tk['sanatci'])
+            shorten: True
+            text_size: self.width, None
+            halign: 'left'
+            valign: 'top'
+
+<SanatciKartSirasi>:
+    size_hint_y: None
+    height: dp(76)
+    padding: dp(14), dp(4), dp(14), dp(4)
+    spacing: dp(10)
+    SanatciKarti:
+        ad: root.ad1
+        alt: root.alt1
+        deger: root.deger1
+    SanatciKarti:
+        ad: root.ad2
+        alt: root.alt2
+        deger: root.deger2
 
 <SanatciBaslik>:
     size_hint_y: None
@@ -1044,6 +1096,36 @@
                             opacity: 1 if liste_ara.text else 0
                             disabled: not liste_ara.text
                             on_release: liste_ara.text = ''
+                BoxLayout:   # 1.5.17: açılmış sanatçı kartında (Favoriler/Geçmiş) solda '‹ Favoriler' / '‹ Geçmiş' geri düğmesi
+                    size_hint_y: None
+                    height: dp(44) if app.sanatci_geri else 0
+                    opacity: 1 if app.sanatci_geri else 0
+                    padding: dp(16), dp(4), dp(16), dp(4)
+                    Button:
+                        id: sanatci_geri_dugme
+                        size_hint: None, 1
+                        width: self.texture_size[0] + dp(36) if app.sanatci_geri else 0
+                        disabled: not app.sanatci_geri
+                        text: ('‹   ' + app.sanatci_geri_yazi) if app.sanatci_geri else ''
+                        font_size: '14sp'
+                        color: hx(app.tk['beyaz'])
+                        background_normal: ''
+                        background_down: ''
+                        background_color: 0, 0, 0, 0
+                        padding: dp(14), 0, dp(16), 0
+                        on_release: app.sanatci_kart_geri()
+                        canvas.before:
+                            Color:
+                                rgba: hx(app.tk['kart'])
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(18)]
+                            Color:
+                                rgba: hx(app.tk['gumus'], .35)
+                            Line:
+                                rounded_rectangle: (self.x, self.y, self.width, self.height, dp(18))
+                                width: 1
                 Liste:
                     id: rv_liste
         Screen:

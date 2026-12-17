@@ -283,7 +283,9 @@ class Oynatici:
                 for o in (self.dp, self.le):
                     try: o.release()
                     except Exception: pass
-                self.dp = self.le = None; self._norm_sid = sid
+                self.dp = self.le = None
+                # 1.5.16: kapalıyken oturum numarası KAYDEDİLMEZ; yoksa şarkı ortasında açınca efekt hiç kurulmuyordu
+                self._norm_sid = sid if acik else 0
                 if not acik: return True
                 api = autoclass('android.os.Build$VERSION').SDK_INT
                 if api >= 28:
@@ -311,6 +313,7 @@ class Oynatici:
             return True
         except Exception as e:
             print('NORM', e)
+            self._norm_sid = 0   # kurulum yarım kaldıysa bir sonraki çağrıda yeniden denensin
             return False
 
     def eq_uygula(self, preset, sid=None):

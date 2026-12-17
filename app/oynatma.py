@@ -598,6 +598,29 @@ class Denetci:
         try: return self.akilli_doldur(mevcut, haric)
         except Exception: return []
 
+    def _parca_ref(self, mevcut=None, ek=()):
+        """1.5.16: ardışık aynı parçayı önlemek için karşılaştırma anahtarları: çalan + son çalınanlar (+ ek)."""
+        out = []
+        for x in [mevcut] + list(self._gecmis[-5:]) + list(ek or ()):
+            if isinstance(x, dict): out.append(core.parca_anahtari(x))
+        return out
+
+    def _oto_ayniyi_atla(self, mevcut):
+        """1.5.16: sıradaki OTOMATİK öneri çalan parçayla aynıysa (remix/farklı sanatçı/canlı...) kuyruktan çıkar.
+        Kullanıcının eklediği/liste şarkılarına dokunmaz. Sıradaki tüm adaylar aynıysa (ya da en çok 10 bakıldı)
+        hiçbirini atmaz: sessizlik yerine ilki çalar."""
+        k = self.kuyruk
+        if not mevcut or self.liste_modu(): return
+        ref = [core.parca_anahtari(mevcut)]
+        i = k.indeks + 1; sinir = min(len(k.sarkilar), i + 10); j = i
+        while j < sinir:
+            x = k.sarkilar[j]
+            if not x.get('oto') or not core.parca_eslesen(x, ref): break
+            j += 1
+        if j == i or j >= sinir: return
+        for _ in range(j - i): k.kaldir(i)
+        self.kaydet(); self.bildir('kuyruk')
+
     def _yerel_yedek(self, haric):
         """Çevrimdışı: favoriler/indirilenler/geçmişten yakında çalınmamış olanlar."""
         out = []
@@ -626,12 +649,19 @@ class Denetci:
                     if self.liste_modu(): return
                     gor = {self._anahtar(x) for x in self.kuyruk.sarkilar} | {self._anahtar(mevcut)} \
                         | {self._anahtar(x) for x in self._gecmis[-40:]}
+                    # 1.5.16: parça adı (sanatçıdan bağımsız): çalan + son çalınanlar + sıradakiler ile aynı parça eklenmez
+                    ref = self._parca_ref(mevcut, self.kuyruk.sarkilar[self.kuyruk.indeks + 1:]); ertelenen = []
                     for x in aday:
                         if self.kalan() >= self.OTO_HEDEF + 3: break
                         u = x.get('url'); an = self._anahtar(x)
                         if not u or u in haric or an in gor: continue
+                        pk = core.parca_anahtari(x)
+                        if any(core.parca_ayni(pk, r) for r in ref): ertelenen.append(x); continue
                         if not self.kuyruk.ekle(dict(x, oto=True)): break
-                        haric.add(u); gor.add(an); eklenen += 1
+                        haric.add(u); gor.add(an); ref.append(pk); eklenen += 1
+                    if not eklenen and self.kalan() == 0 and ertelenen:
+                        # hepsi aynı parça çıktı: sessizlik yerine ilkini ekle (sonsuz atlama/boş kuyruk olmaz)
+                        if self.kuyruk.ekle(dict(ertelenen[0], oto=True)): eklenen += 1
             except Exception: traceback.print_exc()
             try:
                 if eklenen:
@@ -649,8 +679,10 @@ class Denetci:
 
     def sonraki(self, otomatik=False):
         with self.kilit:
-            s = self.kuyruk.sonraki()
             mevcut = self.calan
+            try: self._oto_ayniyi_atla(mevcut)
+            except Exception: traceback.print_exc()
+            s = self.kuyruk.sonraki()
             if not s and self.liste_modu():
                 # 1.5.0: liste sonu: başa SARMAZ (tümünü tekrar modu yok); liste modundan çıkıp son çalınana göre
                 # önerilerle sürer. Önceden getirilen öneriler varsa boşluksuz geçilir.
@@ -658,10 +690,13 @@ class Denetci:
                 buf, self._liste_sonrasi = getattr(self, '_liste_sonrasi', []) or [], []
                 self._liste_nesil = getattr(self, '_liste_nesil', 0) + 1
                 haric = self._haric(); gor = {self._anahtar(x) for x in self.kuyruk.sarkilar}
+                ref = self._parca_ref(mevcut)   # 1.5.16: liste sonu önerileri de çalanla aynı parça olmasın
                 for x in buf:
                     if x.get('url') in haric or self._anahtar(x) in gor: continue
+                    pk = core.parca_anahtari(x)
+                    if any(core.parca_ayni(pk, r) for r in ref): continue
                     if not self.kuyruk.ekle(dict(x, oto=True)): break
-                    haric.add(x.get('url')); gor.add(self._anahtar(x))
+                    haric.add(x.get('url')); gor.add(self._anahtar(x)); ref.append(pk)
                 s = self.kuyruk.sonraki()
                 self.bildir('kuyruk')
         if s:

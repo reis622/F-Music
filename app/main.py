@@ -520,6 +520,29 @@ class SanatciSirasi(BoxLayout):
         kutu.width = len(self.sanatcilar) * (dp(76) + dp(10))
 
 
+class SanatciKarti(Dokunmatik, BoxLayout):
+    """1.5.16: Favoriler/Geçmiş sanatçı kartı (avatar + ad + 'N şarkı'). Dokun = o sanatçının o listedeki şarkıları;
+    uzun bas = Çal / Karışık / Kuyruğa / Aç. Boş kart (tek sayıda son sıra) dokunuş almaz."""
+    ad = StringProperty('')
+    alt = StringProperty('')
+    deger = StringProperty('')
+    kaynak = StringProperty('listeler')
+
+    def on_touch_down(self, t):
+        if not self.ad: return False
+        return super().on_touch_down(t)
+
+    def tik(self): App.get_running_app().kart_tik(self.kaynak, 0, self.deger)
+
+    def uzun_bas(self): App.get_running_app().kart_uzun(self.kaynak, 0, self.deger)
+
+
+class SanatciKartSirasi(BoxLayout):
+    """1.5.16: Liste satırı başına iki sanatçı kartı (RecycleView tek satır = iki kart)."""
+    ad1 = StringProperty(''); alt1 = StringProperty(''); deger1 = StringProperty('')
+    ad2 = StringProperty(''); alt2 = StringProperty(''); deger2 = StringProperty('')
+
+
 class SanatciBaslik(BoxLayout):
     """Sanatçı sayfası başlığı: büyük avatar + ad + şarkı sayısı."""
     baslik = StringProperty('')
@@ -1817,7 +1840,7 @@ class AramaPaneli(BoxLayout):
             veri.insert(0, d) if basa else veri.append(d)
         son = self.app.depo.son_aramalar()
         if not ql:
-            # Tertipli geçmiş: en çok 6 son arama + 5 son çalınan; × / sola kaydır = kaldır, çöp = tümü
+            # Tertipli geçmiş: son aramalar; × / sola kaydır = kaldır, çöp = tümü
             # 1.5.8: her bölüm kendi cam kartında (başlık=ust, satırlar=orta, alt pay=alt), kartlar arası boşluk
             def bolum(baslik, tur, ekle_f, ayrac):
                 bas = len(veri)
@@ -1831,16 +1854,7 @@ class AramaPaneli(BoxLayout):
             if son:
                 veri.append({'viewclass': 'Bosluk', 'height': dp(6), 'kart': ''})
                 bolum(t('Son aramalar'), 'ara', lambda: [ekle(x, 'gecmis', 'ara', sil=True) for x in son], True)
-            gizli = self.app.depo.ara_gizli()
-            sar = [x for x in self.app.oneri_sarkilari(n=core.SON_SARKI_SINIR + len(gizli))
-                   if x.get('url') not in gizli][:core.SON_SARKI_SINIR]
-            def sar_ekle():
-                for x in sar:
-                    sn, pr = core.baslik_ayir(x.get('baslik', ''), x.get('kanal', ''))
-                    ekle((pr or core.temiz_baslik(x.get('baslik', ''))) + (' · ' + sn if sn else ''), 'nota', 'sarki', x, False, sil=True)
-            if sar:
-                veri.append({'viewclass': 'Bosluk', 'height': dp(16) if son else dp(6), 'kart': ''})
-                bolum(t('Son çalınanlar'), 'sarki', sar_ekle, False)
+            # 1.5.16: 'Son çalınanlar' bölümü kaldırıldı (yalnız Son aramalar kalır; geçmiş/favori verisi silinmedi)
         else:
             n = 0
             for x in son:
@@ -2021,6 +2035,9 @@ class Kok(BoxLayout):
             dx, dy = t.x - bas[0], t.y - bas[1]
             app = App.get_running_app()
             yx = self.yatay_kaydirma(t)
+            if yx is not None and yx > 0 and app._sanatci_kart_acik():
+                t.ud['kok_islendi'] = True    # 1.5.17: satır dışındaki sağa kaydırma da sanatçı kartından çıkar
+                app.sanatci_kart_geri(); return r
             if yx is not None:
                 t.ud['kok_islendi'] = True    # hareket başına tek eylem
                 # Yatay kaydırma yalnızca ana sekmeleri değiştirir; Listeler'in alt bölümleri
@@ -2167,13 +2184,17 @@ class MuzikApp(App):
     def _oto_oneri(self, calan, haric):
         """1.4.0: kurumayan kuyruk için öneriler: Senin için önbelleği (anında) ya da hızlı Deezer motoru."""
         onb, yas = self.senin_icin_onbellek(calan)
-        if onb: return [x for x in onb if x.get('url') not in haric]
+        pk = core.parca_anahtari(calan)   # 1.5.16: önbellekteki öneriler de çalanla aynı parça (remix/farklı sanatçı) olmasın
+        # 1.5.17: Deezer genel listesinden (grup 'p', /chart/0/tracks) gelen şarkılar otomatik sıradakilere karışmaz;
+        # önceden kaydedilmiş önbellekteki 'p' satırları da burada süzülür (önbellek 'Senin için' ile ortak, ona dokunulmaz).
+        if onb: return [x for x in onb if x.get('url') not in haric and not core.parca_ayni(x, pk) and x.get('oneri_grup') != 'p']
         try: profil = core.kisisel_profil(self.depo.dinlemeler())
         except Exception: profil = None
         son = self.depo.oku('gecmis', [])[:30]
         liste = core.senin_icin_hizli(calan, haric=son, gizli=self._onerme_filtre(), n=core.SENIN_ICIN_ADET, profil=profil)
         if liste: self._senin_icin_sakla(calan, liste)
-        return [x for x in (liste or []) if x.get('url') not in haric]
+        return [x for x in (liste or []) if x.get('url') not in haric and not core.parca_ayni(x, pk)
+                and x.get('oneri_grup') != 'p']   # 1.5.17: genel liste şarkıları yok
 
     def _senin_icin_anahtar(self, calan):
         return core._norm_ad(core.baslik_ayir(calan.get('baslik', ''), calan.get('kanal', ''))[0])
@@ -2350,6 +2371,8 @@ class MuzikApp(App):
     ust_op = NumericProperty(1)   # 1.3.8: başlık kalıcı
     sekme = StringProperty('oynatici')
     liste_baslik = StringProperty(t('Kuyruk'))
+    sanatci_geri = BooleanProperty(False)        # 1.5.17: Favoriler/Geçmiş'te açılmış sanatçı kartı: geri düğmesi görünür
+    sanatci_geri_yazi = StringProperty('')
     kaynak = StringProperty('kuyruk')
 
     tema = TEMA
@@ -2897,7 +2920,7 @@ class MuzikApp(App):
 
     def _gecmisten(self, kaynak):
         """Geçmiş sekmesinden (düz geçmiş ya da Geçmiş'teki sanatçı listesi) mi çalındı?"""
-        return kaynak == 'gecmis' or (kaynak == 'liste' and (self.acik_liste or '').startswith('sanatci:'))
+        return kaynak == 'gecmis' or (kaynak == 'liste' and (self.acik_liste or '').startswith(('sanatci:', 'ks:gecmis:')))
 
     def kart_kaydir(self, kaynak, i, dx):
         """Arama sayfasında kaydır = kuyruğa ekle (sekmelerde kaydırma sekme değiştirir)."""
@@ -2905,6 +2928,8 @@ class MuzikApp(App):
             return self.satir_kuyruga(i)
         if kaynak == 'arama_sayfa' and self.hizli_panel:
             self.hizli_panel.sonuc_kuyruga(i); return True
+        if dx > 0 and kaynak == 'liste' and self._sanatci_kart_acik():   # 1.5.17: sağa kaydır = sanatçı kartından çık
+            return self.sanatci_kart_geri()
         if kaynak == 'kuyruk' and dx < 0:   # 1.4.5: sola kaydır = kuyruktan çıkar (çalan şarkı hariç)
             return self.kuyruktan_cikar(i)
         return False
@@ -3036,6 +3061,9 @@ class MuzikApp(App):
             self.root_w.ids.liste_ara.text = ''
         self.kaynak = kaynak
         if kaynak != 'liste': self.acik_liste = None
+        _ks = str(self.acik_liste or '') if kaynak == 'liste' else ''
+        self.sanatci_geri = _ks.startswith(('ks:favoriler:', 'ks:gecmis:'))
+        self.sanatci_geri_yazi = (t('Geçmiş') if _ks.startswith('ks:gecmis:') else t('Favoriler')) if self.sanatci_geri else ''
         # 1.5.1b: her alt sekme kendi kaydırma konumunu korur (paylaşılan rv_liste'de sızma vardı)
         anahtar = (kaynak, self.acik_liste if kaynak == 'liste' else None)
         onceki = getattr(self, '_kaydirma_anahtar', None)
@@ -3046,13 +3074,14 @@ class MuzikApp(App):
             hedef = self._kaydirma.get(anahtar, 1.)
             rvl = self.root_w.ids.rv_liste; rvl.scroll_y = hedef
             Clock.schedule_once(lambda dt: setattr(rvl, 'scroll_y', hedef), 0)
-        for k, c in self._cipler.items(): c.aktif = (k == kaynak or (kaynak == 'liste' and k == ('gecmis' if (self.acik_liste or '').startswith('sanatci:') else 'listeler')))
+        for k, c in self._cipler.items(): c.aktif = (k == kaynak or (kaynak == 'liste' and k == self._liste_geri()))
         rv = self.root_w.ids.rv_liste
         eylem = self.root_w.ids.liste_eylem; eylem.clear_widgets()
 
         def ek(ikon, fn):
             w = Ikon(ad=ikon, alan=dp(44), boyut='22sp', alfa=.92); w.bind(on_release=lambda *_: fn()); eylem.add_widget(w)
         bos, veri = None, []
+        self._duz_veri = None
         if kaynak == 'kuyruk':
             self.liste_baslik = t('Kuyruk')
             # 1.4.6: yalnız kullanıcının eklediği sıradakiler (öneriler ayrı listede, burada görünmez);
@@ -3078,18 +3107,24 @@ class MuzikApp(App):
                 ek('sil', self.kuyruk_temizle_sor)
             bos = (t('Kuyruk boş — öneriler çalıyor\nUzun basıp ya da + ile şarkı ekleyin.') if self.denetci.calan
                    and not self.denetci.liste_modu() else t('Kuyruk boş.\nArayıp bir şarkıya dokunun ya da uzun basıp ekleyin.'))
-        elif kaynak == 'gecmis':   # 1.4.5: sanatçıya göre gruplu; dokun = o sanatçının dinlenen şarkıları
-            self.liste_baslik = t('Geçmiş')
-            self.gosterilen = []
-            veri = [{'viewclass': 'Kart', 'baslik': ad, 'alt': t('{n} dinleme · {m} şarkı', n=n, m=m), 'sag': I['sag'], 'sag_ikon': True,
-                     'ikon': 'sanatci', 'vurgu': False, 'kaynak': 'listeler', 'i': j, 'deger': 'sanatci:' + ad, 'height': dp(72)}
-                    for j, (ad, n, m) in enumerate(self.depo.gecmis_sanatcilar())]
-            bos = t('Henüz bir şey dinlenmedi.')
         elif kaynak in ('favoriler', 'gecmis'):
+            # 1.5.16: bir sanatçının listede 2+ şarkısı varsa TEK sanatçı kartı (satırda iki kart, listenin EN ÜSTÜNDE);
+            # tek şarkılı sanatçılar normal satır (dokun = doğrudan çalar). Tek geçişte gruplanır.
             self.liste_baslik = t('Favoriler') if kaynak == 'favoriler' else t('Geçmiş')
             self.gosterilen = self.depo.oku(kaynak, [])
             calan = (self.denetci.calan or {}).get('url')
-            veri = [self.kart_verisi(s, kaynak, i, s.get('url') == calan) for i, s in enumerate(self.gosterilen)]
+            tum = [self.kart_verisi(s, kaynak, i, s.get('url') == calan) for i, s in enumerate(self.gosterilen)]
+            kartlar, tekler = core.sanatci_grupla(self.gosterilen)
+            veri = []
+            for j in range(0, len(kartlar), 2):
+                d = {'viewclass': 'SanatciKartSirasi', 'height': dp(76)}
+                for n in (1, 2):   # her anahtar her zaman yazılır: geri dönüşümlü satırda eski kart kalmasın
+                    ad, idx = kartlar[j + n - 1] if j + n - 1 < len(kartlar) else ('', [])
+                    d['ad%d' % n] = ad; d['alt%d' % n] = t('{n} şarkı', n=len(idx)) if ad else ''
+                    d['deger%d' % n] = ('ks:%s:%s' % (kaynak, ad)) if ad else ''
+                veri.append(d)
+            veri += [tum[i] for i in tekler]
+            self._duz_veri = tum   # arama kutusu: kartların içindeki şarkılar da bulunsun (düz liste)
             if self.gosterilen: ek('karistir', lambda: self._karisik_cal(self.gosterilen))
             bos = t('Henüz favori yok.\nÇalarken menüden kalbe dokunun.') if kaynak == 'favoriler' else t('Henüz bir şey dinlenmedi.')
         elif kaynak == 'yerel':
@@ -3111,10 +3146,13 @@ class MuzikApp(App):
             ek('arti', self.yeni_liste_sor)   # 1.4.8: boş liste oluştur
             bos = t('Kayıtlı liste yok.\nYeni liste için + simgesine dokunun.')
         elif kaynak == 'liste' and self.acik_liste:
-            self.liste_baslik = self.acik_liste[8:] if self.acik_liste.startswith('sanatci:') else self.acik_liste
+            self.liste_baslik = (self.acik_liste.split(':', 2)[2] if self.acik_liste.startswith('ks:')
+                                 else self.acik_liste[8:] if self.acik_liste.startswith('sanatci:') else self.acik_liste)
             self.gosterilen = self._liste_sarkilari(self.acik_liste)
             veri = [self.kart_verisi(s, 'liste', i) for i, s in enumerate(self.gosterilen)]
-            ek('geri', lambda: self.liste_goster('gecmis' if (self.acik_liste or '').startswith('sanatci:') else 'listeler'))
+            # Favoriler/Geçmiş sanatçı kartında sağ üstteki geri oku yok: '‹ Favoriler'/'‹ Geçmiş' düğmesi ve sağa kaydırma geri götürür
+            if not self.sanatci_geri:
+                ek('geri', lambda: self.liste_goster(self._liste_geri()))
             if self.gosterilen: ek('karistir', lambda: self._karisik_cal(self.gosterilen))
             bos = t('Liste boş.')
         self._tam_veri = veri; self._bos_metin = bos or ''
@@ -3124,6 +3162,7 @@ class MuzikApp(App):
         """Her listede arama: başlık + sanatçı içinde (Türkçe/aksan duyarsız) süz."""
         veri = getattr(self, '_tam_veri', [])
         n = core._norm(q)
+        if n and getattr(self, '_duz_veri', None): veri = self._duz_veri   # 1.5.16: arama kartların içine de bakar
         if n:
             veri = [v for v in veri if all(p in core._norm(v.get('baslik', '') + ' ' + v.get('alt', '')) for p in n.split())]
             bos = t('Eşleşme yok.')
@@ -3144,24 +3183,58 @@ class MuzikApp(App):
         if kaynak in ('favoriler', 'gecmis'):
             l = self.depo.oku(kaynak, [])
             if 0 <= i < len(l): l.pop(i); self.depo.yaz(kaynak, l)
+        elif kaynak == 'liste' and (self.acik_liste or '').startswith('ks:'):
+            # 1.5.16: sanatçı kartı içindeki satır: şarkı KAYNAK listeden (Favoriler/Geçmiş) url ile çıkarılır
+            lst = self.gosterilen
+            if 0 <= i < len(lst):
+                src = self.acik_liste.split(':', 2)[1]; u = lst[i].get('url')
+                self.depo.yaz(src, [x for x in self.depo.oku(src, []) if x.get('url') != u])
         elif kaynak == 'liste' and self.acik_liste and not self.acik_liste.startswith('sanatci:'):
             l = self.depo.calma_listeleri().get(self.acik_liste, [])
             if 0 <= i < len(l): l.pop(i); self.depo.calma_listesi_kaydet(self.acik_liste, l)
         self._yenile()
 
+    def _sanatci_kart_acik(self):
+        """1.5.17: Favoriler ya da Geçmiş içindeki sanatçı kartı açık mı."""
+        return self.root_w.ids.sm.current == 'kitaplik' and self.kaynak == 'liste' and str(self.acik_liste or '').startswith('ks:')
+
+    def sanatci_kart_geri(self):
+        """1.5.17: açılmış sanatçı kartından asıl listeye (Favoriler/Geçmiş) dön."""
+        if self.kaynak == 'liste' and str(self.acik_liste or '').startswith('ks:'):
+            self.liste_goster(self._liste_geri()); return True
+        return False
+
+    def _liste_geri(self):
+        """Açık liste/sanatçı sayfasından geri: nereden açıldıysa oraya."""
+        a = self.acik_liste or ''
+        if a.startswith('ks:'): return a.split(':', 2)[1]
+        return 'gecmis' if a.startswith('sanatci:') else 'listeler'
+
     def _liste_sarkilari(self, ad):
+        if ad.startswith('ks:'):
+            _, src, sad = ad.split(':', 2)
+            lst = self.depo.oku(src, [])
+            for n_, idx in core.sanatci_grupla(lst, en_az=1)[0]:
+                if n_ == sad: return [dict(lst[i]) for i in idx]
+            return []
         if ad.startswith('sanatci:'):
             hedef = core._norm(ad[8:])
             return self.depo.sanatci_sarkilari(ad[8:])
         return self.depo.calma_listeleri().get(ad, [])
 
     def _liste_ac(self, ad):
-        if ad.startswith('sanatci:') or ad in self.depo.calma_listeleri():
+        if ad.startswith('sanatci:') or ad.startswith('ks:') or ad in self.depo.calma_listeleri():
             self.acik_liste = ad; self.liste_goster('liste')
 
     def _liste_islem(self, ad):
         sanatci = ad.startswith('sanatci:')
         lst = self._liste_sarkilari(ad)
+        if ad.startswith('ks:'):   # 1.5.16: Favoriler/Geçmiş sanatçı kartı: uzun bas
+            self.eylem_sayfasi(None, [('play', t('Çal'), lambda: lst and self.denetci.sec_ve_cal([dict(x) for x in lst], 0)),
+                                      ('karistir', t('Karışık'), lambda: self._karisik_cal(lst)),
+                                      ('kuyruk_ok', t('Kuyruğa'), lambda: [self.denetci.kuyruga_ekle(dict(x)) for x in lst]),
+                                      ('liste', t('Aç'), lambda: self._liste_ac(ad))], baslik=ad.split(':', 2)[2])
+            return
         if sanatci:   # uzun basma: kendiliğinden çalma yok, yalnızca seçenek
             self.eylem_sayfasi(None, [('play', t('Çal'), lambda: lst and self.denetci.sec_ve_cal([dict(x) for x in lst], 0)),   # 1.4.8: Geçmiş -> mini oynatıcı
                                       ('liste', t('Aç'), lambda: self._liste_ac(ad))])
@@ -3501,14 +3574,10 @@ class MuzikApp(App):
         g.add_widget(TemaSecici(secili=self.tema_adi, kayitli=self.ayar.get('tema', 'M'), sec=self.tema_sec))
         satirlar = [
             ('eq', t('Ekolayzer'), a['eq'], self.eq_sayfasi),
-            ('ses_kapali' if a['sessiz'] else 'ses', t('Ses'), t('Kapalı') if a['sessiz'] else f"%{a['ses']}", self.ses_sayfasi),
             ('palet', t('Söz rengi'), t('Tema rengi' if a['soz_rengi'] == 'Tema' else a['soz_rengi']), self.renk_sayfasi),
             ('soz', t('Söz yazı tipi'), t(a.get('soz_yazi', VARSAYILAN_SOZ_YAZI)), self.yazi_sayfasi),
-            ('saat', t('Çalma hızı'), self.hiz_yazi + t(' · perde korunur'), self.hiz_sayfasi),
             ('istat', t('İstatistikler'), self._istat_ozet(), self.istatistik_sayfasi),
             ('bilgi', t('İpuçlarını göster'), t('7 kart'), self.ipuclari_goster),
-            ('klasor', t('Cihazdaki müzikler'),
-             (t('Dokun: tara') if self.yerel is None else t('{n} şarkı', n=len(self.yerel))) + t(' · Download, Music'), self._cihaz_ac),
             ('gecmis', t('Geçmişi temizle'), t('{n} şarkı', n=len(self.depo.oku('gecmis', []))),
              lambda: self.onay_sor(t('Dinleme geçmişi silinsin mi?'), lambda: (self.depo.yaz('gecmis', []), self.ayarlari_ciz()))),
             ('bilgi', t('Hakkında'), t('F-Music ') + core.__version__ + t(' · YouTube araması · LRCLIB sözleri'), None),
@@ -3558,7 +3627,7 @@ class MuzikApp(App):
         satir('renk', *o['renk'])
         satir('yazi', *o['yazi'])
         g.add_widget(AyarBaslik(text=t('OYNATMA')))
-        satir('eq', *o['eq']); satir('ses', *o['ses']); satir('hiz', *o['hiz'])
+        satir('eq', *o['eq'])   # 1.5.16: Ses / Hız satırları kaldırıldı (hız oynatıcıdaki düğmeden; ses cihaz tuşlarından)
         na = bool(a.get('normalize', True))
         satir('dengele', 'dengele', t('Ses dengesi'), t('Açık') if na else t('Kapalı'),
               lambda: self.normalize_ayarla(not self.ayar.get('normalize', True)),
@@ -3570,7 +3639,7 @@ class MuzikApp(App):
         g.add_widget(AyarBaslik(text=t('DİĞER')))
         satir('istat', 'istat', t('İstatistikler'), self._istat_ozet(), self.istatistik_sayfasi)
         satir('onerme', 'gizle', t('Önerme'), self._onerme_yazi(), self.onerme_sayfasi)
-        satir('ipucu', *o['ipucu']); satir('cihaz', *o['cihaz'])
+        satir('ipucu', *o['ipucu'])   # 1.5.16: 'Cihazdaki müzikler' satırı kaldırıldı
         satir('gecmis', 'gecmis', t('Geçmişi temizle'), o['gecmis'][2],
               lambda: self.onay_sor(t('Dinleme geçmişi silinsin mi?'), lambda: (self.depo.yaz('gecmis', []), self.ayarlari_ciz())))
         satir('hakkinda', 'bilgi', t('Hakkında'), t('F-Music ') + core.__version__, None, sag=Widget(size_hint_x=None, width=dp(24)), cizgi=False)
@@ -3634,8 +3703,8 @@ class MuzikApp(App):
         o = self._ayar_ogeleri()
         tema_sec = lambda: TemaSecici(secili=self.tema_adi, kayitli=self.ayar.get('tema', 'M'), sec=self.tema_sec)
         if v == 'X':
-            for bas, ks in ((t('SES'), ('eq', 'ses', 'hiz')), (t('GÖRÜNÜM'), ('tema', 'renk', 'yazi')),
-                            (t('ÇALMA'), ('radyo', 'uyku')), (t('DİĞER'), ('istat', 'ipucu', 'cihaz', 'gecmis'))):
+            for bas, ks in ((t('SES'), ('eq',)), (t('GÖRÜNÜM'), ('tema', 'renk', 'yazi')),
+                            (t('ÇALMA'), ('radyo', 'uyku')), (t('DİĞER'), ('istat', 'ipucu', 'gecmis'))):
                 g.add_widget(AyarBaslik(text=bas))
                 for k in ks:
                     if k == 'tema': g.add_widget(tema_sec())
@@ -3647,19 +3716,19 @@ class MuzikApp(App):
             from kivy.uix.gridlayout import GridLayout
             iz = GridLayout(cols=2, spacing=dp(10), padding=(dp(6), dp(6)), size_hint_y=None)
             iz.bind(minimum_height=iz.setter('height'))
-            for k in ('eq', 'hiz', 'renk', 'yazi', 'uyku', 'ses', 'istat', 'ipucu'): iz.add_widget(AyarKaro(*o[k]))
+            for k in ('eq', 'renk', 'yazi', 'uyku', 'istat', 'ipucu'): iz.add_widget(AyarKaro(*o[k]))
             g.add_widget(iz)
-            for k in ('cihaz', 'gecmis'): g.add_widget(AyarCizgi(*o[k]))
+            for k in ('gecmis',): g.add_widget(AyarCizgi(*o[k]))
         else:
             st = self.depo.istatistik()
             g.add_widget(AyarHero(sure=t(core.sure_kisa(st['bugun_sn'])), seri=st['seri'], sanatci=st['en_sanatci'] or '—',
                                   hafta=t(core.sure_kisa(st['hafta_sn'])), eylem=self.istatistik_sayfasi))
             hz = BoxLayout(size_hint_y=None, height=dp(92), padding=(dp(6), dp(8)), spacing=dp(6))
-            for k in ('eq', 'hiz', 'uyku', 'ses'): hz.add_widget(AyarYuvarlak(*o[k]))
+            for k in ('eq', 'uyku'): hz.add_widget(AyarYuvarlak(*o[k]))
             r = AyarYuvarlak('radyo', t('Radyo'), t('Açık') if self.ayar['radyo'] else t('Kapalı'), lambda: (self.radyo_ayarla(not self.ayar['radyo']), self.ayarlari_ciz()), aktif=self.ayar['radyo'])
             hz.add_widget(r); g.add_widget(hz)
             g.add_widget(tema_sec())
-            for k in ('renk', 'yazi', 'ipucu', 'cihaz', 'gecmis'): g.add_widget(AyarCizgi(*o[k]))
+            for k in ('renk', 'yazi', 'ipucu', 'gecmis'): g.add_widget(AyarCizgi(*o[k]))
 
     def _istat_ozet(self):
         try:
@@ -4461,7 +4530,7 @@ class MuzikApp(App):
         if self.oneri_k > .5:
             self.oneri_kapat(); return True
         if self.sekme == 'kitaplik' and self.kaynak == 'liste':
-            self.liste_goster('listeler'); return True
+            self.liste_goster(self._liste_geri()); return True
         if self.sekme != 'oynatici':
             self.ekrana('oynatici'); return True
         ab.arka_plana_al()
@@ -4469,7 +4538,7 @@ class MuzikApp(App):
 
     def bolum_kaydir(self, yon):
         sira = [k for k, _, _ in KAYNAKLAR]
-        k = 'listeler' if self.kaynak == 'liste' else self.kaynak
+        k = self._liste_geri() if self.kaynak == 'liste' else self.kaynak
         i = sira.index(k) + yon if k in sira else 0
         if 0 <= i < len(sira):
             self.liste_goster(sira[i])

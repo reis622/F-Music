@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Saf Python mantığı: arama, kuyruk, JSON depolama, şarkı sözü. Android'e bağımlı değil."""
-__version__ = "1.5.15"
+__version__ = "1.5.19"
 
 import urllib.error, json, math, os, re, ssl, threading, time, random, urllib.request, urllib.parse
 
@@ -752,10 +752,13 @@ AKIS_OPTS = {
     'extract_flat': False, 'check_formats': False, 'lazy_playlist': True,
     'cachedir': False, 'writesubtitles': False, 'writeautomaticsub': False,
     'getcomments': False, 'retries': 2, 'extractor_retries': 1,
-    # 1.4.2: TEK hızlı istemci (android_vr: JS/imza yok, m4a verir). Birden çok istemci her biri için
+    # 1.4.2: TEK hızlı istemci (JS/imza yok, m4a verir). Birden çok istemci her biri için
     # ayrı ağ isteği demekti (~1.24 sn -> ~0.57 sn). Başarısızsa _coz yedek istemcilere düşer.
-    'extractor_args': {'youtube': {'player_client': ['android_vr'],
-                                   'player_skip': ['webpage', 'configs', 'js'],
+    # 1.5.16: android_vr artık googlevideo'da 403 veriyor (yt-dlp 2026.08.19 varsayılandan çıkardı) -> birincil
+    # istemci visionos. visionos oynatma adresi için izleme sayfasını İSTER (player_skip: webpage ile
+    # 'Sign in to confirm you're not a bot' dönüyor), bu yüzden player_skip burada YOK; yalnız
+    # AKIS_SAYFASIZ listesindeki istemciler için _ydl_akis ekler.
+    'extractor_args': {'youtube': {'player_client': ['visionos'],
                                    'skip': ['dash', 'hls', 'translated_subs']}},
 }
 _AKIS_ONBELLEK = {}      # url -> (akis, son_kullanma)
@@ -765,7 +768,11 @@ _YDL = threading.local()   # YoutubeDL iş parçacığı güvenli DEĞİL: her i
 _AKIS_ADAY = {}          # url -> [(akis, user_agent, ext, format_id)] (oynatma hatasında sıradaki denenir)
 AKIS_BEKLE = 15          # sn: aynı adresin süren çözümünü en fazla bu kadar bekle
 # Hızlı istemciler başarısızsa: JS gerektirmeyen diğer istemciler (webpage/configs atlanmaz)
-AKIS_YEDEK_ISTEMCI = ['android', 'ios', 'tv_simply', 'web_music', 'mweb']
+# 1.5.16: visionos başa eklendi: diğer istemciler (SABR) adres vermeyince yt-dlp varsayılanına düşmek ~3 sn
+# kaybettiriyordu; visionos'un adresleri aynı çözümde gelir. android_vr bilerek YOK (403).
+AKIS_YEDEK_ISTEMCI = ['visionos', 'android', 'ios', 'tv_simply', 'web_music', 'mweb']
+AKIS_SAYFASIZ = ('android', 'android_vr')   # bunlar izleme sayfası/JS olmadan çalışır; visionos çalışmaz
+AKIS_BOZUK_ISTEMCI = re.compile(r'[?&]c=ANDROID_VR(?:&|$)')   # googlevideo 403 verir: önbellekten de at
 
 
 def _expire(akis):
@@ -774,17 +781,18 @@ def _expire(akis):
     return time.time() + 3 * 3600
 
 
-AKIS_HIZLI_ISTEMCI = ['android_vr', 'android']   # tek tek denenir; son başarılı olan önce (yapışkan)
+AKIS_HIZLI_ISTEMCI = ['visionos', 'android']   # tek tek denenir; son başarılı olan önce (yapışkan)
 _HIZLI_SIRA = list(AKIS_HIZLI_ISTEMCI)
 
 
-def _ydl_akis(istemci='android_vr'):
+def _ydl_akis(istemci='visionos'):
     """İş parçacığı + istemci başına tek YoutubeDL örneği (yeniden oluşturmak telefonda ~1 sn; paylaşmak yarış yaratır)."""
     d = getattr(_YDL, 'd', None)
     if d is None: d = _YDL.d = {}
     y = d.get(istemci)
     if y is None:
         o = dict(AKIS_OPTS); ea = dict(o['extractor_args']['youtube']); ea['player_client'] = [istemci]
+        if istemci in AKIS_SAYFASIZ: ea['player_skip'] = ['webpage', 'configs', 'js']   # hızlı yol (sayfa indirilmez)
         o['extractor_args'] = {'youtube': ea}
         y = d[istemci] = _ydl(o)
     return y
@@ -803,6 +811,25 @@ def isit():
     threading.Thread(target=is_, daemon=True, name='isit').start()
 
 
+def akis_aralik(akis):
+    """1.5.16b: visionos (googlevideo) adresleri Range başlığı OLMADAN istenince ~30 KB/s'e kısılır;
+    Android MediaPlayer ilk isteği Range başlığı olmadan yapar -> hazırlık 12 sn sınırını aşar, her şarkı bekler.
+    Adrese &range=0-(clen-1) eklenince başlıksız istek de tam hızda gelir; sonraki Range başlıklı istekler
+    (ileri/geri sarma, parça parça indirme) yine 206 döner. Yalnız googlevideo + bilinen clen + range yoksa."""
+    try:
+        if not isinstance(akis, str) or not akis.startswith(('http://', 'https://')): return akis
+        p = urllib.parse.urlsplit(akis)
+        h = (p.hostname or '').lower()
+        if not (h == 'googlevideo.com' or h.endswith('.googlevideo.com')): return akis
+        q = urllib.parse.parse_qs(p.query)
+        if 'range' in q: return akis
+        clen = (q.get('clen') or [''])[0]
+        if not clen.isdigit() or int(clen) <= 0: return akis
+        return akis + ('&' if p.query else '?') + 'range=0-%d' % (int(clen) - 1)
+    except Exception:
+        return akis
+
+
 def akis_adaylari(info):
     """yt-dlp bilgisinden çalınabilir adaylar: seçilen, m4a sesler, diğer sesler, 18 (birleşik mp4)."""
     out, gor = [], set()
@@ -813,6 +840,7 @@ def akis_adaylari(info):
         if not u or str(f.get('protocol') or 'https').split('+')[0] not in ('https', 'http'): return
         if u in gor: return
         gor.add(u)
+        u = akis_aralik(u)   # 1.5.16b: Range başlıksız istekte kısılma olmasın
         ua = (f.get('http_headers') or {}).get('User-Agent') or ust_ua
         out.append((u, ua, f.get('ext') or '', str(f.get('format_id') or '')))
     if info.get('url'): ek(info)
@@ -874,6 +902,8 @@ def akis_url(url, cozucu=None, yedek=False):
     while True:
         with _AKIS_KILIT:
             v = _AKIS_ONBELLEK.get(url)
+            if v and AKIS_BOZUK_ISTEMCI.search(v[0]):   # 1.5.16: eski android_vr adresi (403) yeniden kullanılmaz
+                _AKIS_ONBELLEK.pop(url, None); _AKIS_ADAY.pop(url, None); _AKIS_DISKTEN.discard(url); v = None
             if v and v[1] > time.time() and not yedek: return v[0]
             ev = _AKIS_SURUYOR.get(url)
             if ev is None:
@@ -884,7 +914,7 @@ def akis_url(url, cozucu=None, yedek=False):
             ev.wait(AKIS_BEKLE)
             with _AKIS_KILIT:
                 v = _AKIS_ONBELLEK.get(url)
-            if v and v[1] > time.time(): return v[0]
+            if v and v[1] > time.time() and not yedek: return v[0]   # yedek isteyen kendi çözümünü yapar
             if url in _AKIS_SURUYOR: raise RuntimeError('akış çözümü zaman aşımı')
             continue
         t0 = time.time()
@@ -896,6 +926,7 @@ def akis_url(url, cozucu=None, yedek=False):
                 adaylar = akis_adaylari(info)
                 akis = adaylar[0][0] if adaylar else (
                     info.get('url') or ((info.get('requested_formats') or [{}])[0].get('url')))
+            akis = akis_aralik(akis)
             if not akis: raise RuntimeError('akış adresi yok')
             with _AKIS_KILIT:
                 _AKIS_ONBELLEK[url] = (akis, min(_expire(akis), time.time() + AKIS_DISK_TTL))
@@ -934,8 +965,13 @@ def akis_disk_ayarla(klasor):
     simdi = time.time(); n = 0
     with _AKIS_KILIT:
         for url, v in (ham if isinstance(ham, dict) else {}).items():
-            try: akis, bitis, adaylar = v[0], float(v[1]), [tuple(a) for a in (v[2] or [])]
+            try:
+                akis, bitis, adaylar = v[0], float(v[1]), [tuple(a) for a in (v[2] or [])]
+                # 1.5.16b: önceki oturumdan kalan (range'siz) googlevideo adresleri de düzeltilir
+                akis = akis_aralik(akis)
+                adaylar = [(akis_aralik(a[0]),) + tuple(a[1:]) if a else a for a in adaylar]
             except Exception: continue
+            if AKIS_BOZUK_ISTEMCI.search(akis or ''): continue   # 1.5.16: eski android_vr adresleri (403) yüklenmez
             bitis = min(bitis, _expire(akis) if 'expire=' in akis else bitis)   # 5 dk pay
             if bitis > simdi and url not in _AKIS_ONBELLEK:
                 _AKIS_ONBELLEK[url] = (akis, bitis); _AKIS_ADAY[url] = adaylar or [(akis, '', '', '')]
@@ -1707,6 +1743,90 @@ def ayni_sarki(x, y):
     """İki kayıt aynı şarkı mı (sürüm farkı önemsiz): çekirdek başlık aynı VE sanatçılar ortak."""
     (ka, ta), (kb, tb) = (x if isinstance(x, tuple) else oneri_anahtari(x)), (y if isinstance(y, tuple) else oneri_anahtari(y))
     return bool(ta) and ta == tb and (not ka or not kb or _sanatci_ortak(ka, kb))
+
+
+# ---------- 1.5.16: ARDIŞIK AYNI PARÇA: yalnız PARÇA ADINA bakar (sanatçı önemsiz) ----------
+# 'Şımarık' / 'Şımarık (Remix)' / 'Tarkan - Şımarık (Official Video)' / 'Şımarık - Tarkan (Canlı 2012)' hep aynı parça.
+# Yalnız OTOMATİK öneriler için kullanılır (kullanıcının kuyruğa eklediği / liste şarkıları asla elenmez).
+_PARCA_EK = re.compile(r'\b(?:akustik|acoustic|topic|versiyon\w*|version|remaster(?:ed)?|deluxe|explicit)\b', re.I)
+_PARCA_YIL = re.compile(r'\b(?:19|20)\d\d\b')
+_PARCA_AYRAC = re.compile(r'\s+(?:_|\\|\||/|//|•)\s+|\s+[-–—]\s+')
+
+
+def parca_cekirdek(p):
+    """Parça adının çekirdeği: parantez/köşeli, feat., yıl, sürüm sözcükleri (remix, canlı, sped up, akustik, karaoke...),
+    ' - Topic' ve 'Official Video' atılır."""
+    ham = p or ''
+    p = re.sub(r'[\(\[\{].*?[\)\]\}]', ' ', ham)
+    p = re.sub(r'[\(\[\{].*$', ' ', p)
+    p = _PARCA_AYRAC.split(p)[0]
+    p = re.split(r'\s(?:feat\.?|ft\.?|featuring|prod\.?)\s', p, flags=re.I)[0]
+    p = _SURUM_EKI.sub(' ', _PARCA_EK.sub(' ', _PARCA_YIL.sub(' ', p)))
+    return _norm_ad(p) or _norm_ad(re.sub(r'[\(\[\{\)\]\}]', ' ', ham))
+
+
+def _parca_eslesir(a, b):
+    return bool(a and b) and (a == b or (min(len(a), len(b)) >= 4 and (a in b or b in a)))
+
+
+def parca_anahtari(x):
+    """(parça çekirdeği, öbür yan). 'Sanatçı - Parça' ve 'Parça - Sanatçı' yüklemelerinde iki yan da denenir:
+    kanal adı bir yana uyuyorsa o yan sanatçıdır, uymuyorsa solu sanatçı say (en yaygın biçim)."""
+    if isinstance(x, tuple): return x
+    if not isinstance(x, dict): return ('', '')
+    d = x.get('dz') or {}
+    if d.get('a') and d.get('p'): return (parca_cekirdek(d['p']), parca_cekirdek(d['a']))
+    ham = x.get('baslik', '') or ''
+    b = re.sub(r'[\(\[\{].*?[\)\]\}]', ' ', ham)
+    b = _SURUM_EKI.sub(' ', _PARCA_EK.sub(' ', _PARCA_YIL.sub(' ', b)))   # 'Şarkı - Remix' / 'Şarkı - Topic' yan sayılmasın
+    b = re.sub(r'\s+', ' ', b).strip()
+    for ayrac in (' - ', ' – ', ' — ', ' | '):
+        if ayrac in b:
+            sol, sag = b.split(ayrac, 1)
+            if sol.strip() and sag.strip():
+                kn = _norm_ad(_kanal_temiz(x.get('kanal', '')))
+                if kn and _parca_eslesir(kn, _norm_ad(sag)) and not _parca_eslesir(kn, _norm_ad(sol)):
+                    return (parca_cekirdek(sol), parca_cekirdek(sag))     # 'Parça - Sanatçı'
+                return (parca_cekirdek(sag), parca_cekirdek(sol))         # 'Sanatçı - Parça'
+    return (parca_cekirdek(b) if b else parca_cekirdek(ham), '')
+
+
+def parca_ayni(x, y):
+    """İki kayıt aynı PARÇA mı (sanatçı/sürüm önemsiz)? Tek yan sanatçıya denk geldiğinde bile ('Parça - Sanatçı')
+    yalnız parça <-> parça ve parça <-> öbür yan eşleşir; iki 'öbür yan' (aynı sanatçı) eşleşmez."""
+    (tx, ax), (ty, ay) = parca_anahtari(x), parca_anahtari(y)
+    if len(tx) < 2 or len(ty) < 2: return False
+    return tx == ty or bool(ay and tx == ay) or bool(ax and ax == ty)
+
+
+def parca_eslesen(x, referanslar):
+    """x, referanslar (kayıt ya da parca_anahtari) içinden herhangi biriyle aynı parça mı?"""
+    k = parca_anahtari(x)
+    return any(parca_ayni(k, r) for r in referanslar or ())
+
+
+def sanatci_grupla(sarkilar, en_az=2):
+    """1.5.16: Favoriler/Geçmiş sanatçı kartları, TEK GEÇİŞTE (ağ/disk yok): ([(sanatçı adı, [indeksler])], [tek indeksler]).
+    Kartlar: listede en az 'en_az' şarkısı olan sanatçılar, ilk görülme (listedeki) sırasıyla; tekler: kalan şarkıların
+    liste indeksleri (özgün sırada). 'Duman TV' gibi ekli ad, çıplak adı listede varsa onunla birleşir."""
+    sarkilar = sarkilar or []
+    ks = []
+    for s in sarkilar:
+        if not isinstance(s, dict): ks.append(('', '')); continue
+        a = (baslik_ayir(s.get('baslik', ''), s.get('kanal', ''))[0] or s.get('sanatci') or '').strip()
+        ks.append((sanatci_norm(a), sanatci_temiz(a)))
+    var = {k for k, _ in ks if k}
+    ad_k = {}
+    for k, ad in ks: ad_k.setdefault(k, ad)
+    sira, grup = [], {}
+    for i, (k, ad) in enumerate(ks):
+        if not k: continue
+        k = _AYRIK_EK.sub('', k) if _AYRIK_EK.sub('', k) in var else k
+        if k not in grup: grup[k] = []; sira.append(k)
+        grup[k].append(i)
+    kartlar = [(ad_k.get(k) or k, grup[k]) for k in sira if len(grup[k]) >= en_az]
+    kartta = {i for _, g in kartlar for i in g}
+    return kartlar, [i for i in range(len(sarkilar)) if i not in kartta]
 
 
 def oneri_tekille(adaylar, haric=()):
